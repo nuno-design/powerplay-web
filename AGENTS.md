@@ -39,3 +39,5 @@ Secondary text uses shared theme tokens everywhere: `--theme-text-muted` is `#64
 Dark-theme interactive primary blue is `#1053E7`, with hover `#0D47C4`; the dark logo layers are `#1053E7`, `#4E80ED`, and `#9BB7F5`. Light-theme brand blue stays `#0029B5`. Shared blueprint surfaces use the primary brand blue in dark mode too; the user rejected the muted navy treatment as too dull. Use dark `--blueprint-base: var(--blue)`, `--blueprint-tint: #1053e7b3`, `--blueprint-grid: #ffffff17`, and `--blueprint-ink: #9BB7F5`; preserve the existing light palette, square grid, and parallax.
 
 Enterprise capability illustrations stay brand blue in their default state. Do not desaturate them to grayscale; preserve the clipped red hover accents and dark-theme blue ink.
+
+The opening logo animation must run completely on every page load and refresh. Server-render the white intro cover and keep the page hidden until the drawing resolves. Never add wall-clock dismissal timers or bypasses for hash URLs, small screens, or returning visits. Pause playback while the document is hidden. Optional sound must not control visual completion.

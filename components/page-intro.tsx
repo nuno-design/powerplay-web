@@ -6,31 +6,49 @@ import { introLogoPaths } from './intro-logo-paths';
 import { createPencilSound } from '@/lib/pencil-sound';
 
 export function PageIntro() {
+  const [visit, setVisit] = useState(0);
+  useEffect(() => {
+    // A restored document gets the same full introduction as a fresh load.
+    const cover = () => document.documentElement.setAttribute('data-intro', 'pending');
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted) { cover(); setVisit(value => value + 1); }
+    };
+    window.addEventListener('pagehide', cover);
+    window.addEventListener('pageshow', restore);
+    return () => {
+      window.removeEventListener('pagehide', cover);
+      window.removeEventListener('pageshow', restore);
+    };
+  }, []);
+  return <IntroAnimation key={visit} />;
+}
+
+function IntroAnimation() {
   const ref = useRef<HTMLDivElement>(null);
   const [finished, setFinished] = useState(false);
   const hatchId = useId();
-  const sound = useRef<ReturnType<typeof createPencilSound> | null>(null);
 
   useEffect(() => {
     const root = document.documentElement;
     const overlay = ref.current;
-    if (!overlay || !root.hasAttribute('data-intro')) { setFinished(true); return; }
-    const preference = matchMedia('(prefers-reduced-motion: reduce)');
+    if (!overlay) return;
+    root.setAttribute('data-intro', 'pending');
     const locked = new Map<HTMLElement, boolean>();
-    const lockPage = () => document.querySelectorAll<HTMLElement>('.page,.skip-link').forEach(element => {
+    const lockPage = () => document.querySelectorAll<HTMLElement>('.page,.skip-link,.mobile-notice').forEach(element => {
       if (locked.has(element)) return;
       locked.set(element, element.inert);
       element.inert = true;
     });
     const content = new MutationObserver(lockPage);
     let ended = false;
-    let timeline: gsap.core.Timeline | undefined;
+    let ready = false;
+    let frame = 0;
+    let pencil: ReturnType<typeof createPencilSound> | undefined;
+    const disposeSound = () => { try { pencil?.dispose(); } catch {} pencil = undefined; };
     const finish = () => {
       if (ended) return;
       ended = true;
-      timeline?.kill();
-      sound.current?.dispose();
-      sound.current = null;
+      disposeSound();
       const restoreFocus = overlay.contains(document.activeElement);
       root.removeAttribute('data-intro');
       content.disconnect();
@@ -41,61 +59,54 @@ export function PageIntro() {
     };
     lockPage();
     content.observe(document.body, { childList: true, subtree: true });
-    const keydown = (event: KeyboardEvent) => { if (event.key === 'Escape') finish(); };
-    const restore = (event: PageTransitionEvent) => { if (event.persisted) finish(); };
-    const reduce = () => { if (preference.matches) finish(); };
-    window.addEventListener('keydown', keydown);
-    window.addEventListener('pageshow', restore);
-    window.addEventListener('powerplay-intro-timeout', finish);
-    preference.addEventListener('change', reduce);
-    // A hard ceiling also releases scrolling and focus if animation setup fails.
-    const timeout = window.setTimeout(finish, 4200);
-    try {
-      if (preference.matches) finish();
-      else {
-        const select = gsap.utils.selector(overlay);
-        const pencil = createPencilSound(() => {});
-        sound.current = pencil;
-        // Browser autoplay policy determines whether the drawing sound can play.
-        void pencil.enable();
-        const strokes = Array.from(overlay.querySelectorAll<SVGPathElement>('.intro-guide,.intro-contour')).map(path => ({
-          path, length: path.getTotalLength() * (path.classList.contains('intro-guide') ? .2 : 1),
-        }));
-        const hatch = overlay.querySelector<SVGGElement>('.intro-hatching');
-        const totalLength = strokes.reduce((sum, stroke) => sum + stroke.length, 0) + 120;
-        const syncDrawingSound = () => {
-          const outlined = strokes.reduce((sum, { path, length }) =>
-            sum + length * (1 - Math.min(1, Math.max(0, Number.parseFloat(path.style.strokeDashoffset || '1')))), 0);
-          const clipped = Number.parseFloat(hatch?.style.clipPath.match(/([\d.]+)%/)?.[1] ?? '100');
-          const visibleInk = (outlined + 120 * (1 - clipped / 100)) / totalLength;
-          pencil.sync(visibleInk, timeline?.time() ?? 0);
-        };
-        timeline = gsap.timeline({ onComplete: finish, onUpdate: syncDrawingSound });
-        timeline
-          .set(overlay, { attr: { 'data-phase': 'tracing' } }, 0)
-          .set(overlay, { attr: { 'data-phase': 'hatching' } }, .9)
-          .set(overlay, { attr: { 'data-phase': 'resolved' } }, 2.1)
-          .fromTo(select('.intro-guide'), { strokeDashoffset: 1, opacity: 0 }, { strokeDashoffset: 0, opacity: 1, duration: .55, stagger: .035, ease: 'power2.out' }, 0)
-          .fromTo(select('.intro-contour'), { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 1.05, stagger: .045, ease: 'power1.inOut' }, .18)
-          .fromTo(select('.intro-hatching'), { clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)', duration: 1.15, ease: 'power1.inOut' }, .48)
-          .to(select('.intro-solid'), { opacity: 1, duration: .45, stagger: .025, ease: 'power2.out' }, 1.6)
-          .to(select('.intro-sketch'), { opacity: 0, duration: .4 }, 1.85)
-          .to(select('.intro-guides'), { opacity: 0, duration: .25 }, 1.65)
-          .to(select('.intro-art'), { y: -18, opacity: 0, duration: .38, ease: 'power2.in' }, 2.4)
-          .to(overlay, { clipPath: 'inset(0 0 100% 0)', duration: .7, ease: 'power3.inOut' }, 2.5);
-      }
-    } catch { finish(); }
+    // Optional audio must never interrupt or skip the visual sequence.
+    try { pencil = createPencilSound(() => {}); void pencil.enable().catch(() => {}); } catch {}
+    const select = gsap.utils.selector(overlay);
+    const strokes = Array.from(overlay.querySelectorAll<SVGPathElement>('.intro-guide,.intro-contour')).map(path => ({
+      path, length: path.getTotalLength() * (path.classList.contains('intro-guide') ? .2 : 1),
+    }));
+    const hatch = overlay.querySelector<SVGGElement>('.intro-hatching');
+    const totalLength = strokes.reduce((sum, stroke) => sum + stroke.length, 0) + 120;
+    let timeline: gsap.core.Timeline;
+    const context = gsap.context(() => {
+      timeline = gsap.timeline({ paused: true, onComplete: finish, onUpdate: () => {
+        if (!pencil) return;
+        const outlined = strokes.reduce((sum, { path, length }) =>
+          sum + length * (1 - Math.min(1, Math.max(0, Number.parseFloat(path.style.strokeDashoffset || '1')))), 0);
+        const clipped = Number.parseFloat(hatch?.style.clipPath.match(/([\d.]+)%/)?.[1] ?? '100');
+        try { pencil.sync((outlined + 120 * (1 - clipped / 100)) / totalLength, timeline.time()); } catch { disposeSound(); }
+      } });
+      timeline
+        .set(overlay, { attr: { 'data-phase': 'tracing' } }, 0)
+        .set(overlay, { attr: { 'data-phase': 'hatching' } }, .9)
+        .set(overlay, { attr: { 'data-phase': 'resolved' } }, 2.1)
+        .fromTo(select('.intro-guide'), { strokeDashoffset: 1, opacity: 0 }, { strokeDashoffset: 0, opacity: 1, duration: .55, stagger: .035, ease: 'power2.out' }, 0)
+        .fromTo(select('.intro-contour'), { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 1.05, stagger: .045, ease: 'power1.inOut' }, .18)
+        .fromTo(select('.intro-hatching'), { clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)', duration: 1.15, ease: 'power1.inOut' }, .48)
+        .to(select('.intro-solid'), { opacity: 1, duration: .45, stagger: .025, ease: 'power2.out' }, 1.6)
+        .to(select('.intro-sketch'), { opacity: 0, duration: .4 }, 1.85)
+        .to(select('.intro-guides'), { opacity: 0, duration: .25 }, 1.65)
+        .to(select('.intro-art'), { y: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : -18, opacity: 0, duration: .38, ease: 'power2.in' }, 2.4)
+        .set(root, { attr: { 'data-intro': 'revealing' } }, 2.5)
+        .to(overlay, { clipPath: 'inset(0 0 100% 0)', duration: .7, ease: 'power3.inOut' }, 2.5);
+    }, overlay);
+    const visibility = () => {
+      if (!ready || ended) return;
+      if (document.hidden) timeline.pause();
+      else timeline.play();
+    };
+    document.addEventListener('visibilitychange', visibility);
+    // Begin only after the server-rendered cover has had a chance to paint.
+    frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => { ready = true; visibility(); });
+    });
     return () => {
-      window.clearTimeout(timeout);
-      sound.current?.dispose();
-      sound.current = null;
-      timeline?.kill();
+      cancelAnimationFrame(frame);
+      document.removeEventListener('visibilitychange', visibility);
+      disposeSound();
+      context.revert();
       content.disconnect();
       locked.forEach((wasInert, element) => { element.inert = wasInert; });
-      window.removeEventListener('keydown', keydown);
-      window.removeEventListener('pageshow', restore);
-      window.removeEventListener('powerplay-intro-timeout', finish);
-      preference.removeEventListener('change', reduce);
     };
   }, []);
 

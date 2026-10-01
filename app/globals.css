@@ -1074,10 +1074,6 @@ html[data-intro] .page-intro { display:flex; }
 .intro-contour { fill:none; stroke:currentColor; stroke-width:.22; stroke-linejoin:round; stroke-dasharray:1; stroke-dashoffset:1; }
 .intro-hatching { clip-path:inset(0 100% 0 0); }
 .intro-solid { opacity:0; }
-@media(prefers-reduced-motion:reduce) {
-  html[data-intro] { overflow:visible!important; }
-  html[data-intro] .page-intro { display:none; }
-}
 
 /* Neutral category icons share the ledger labels’ light and dark theme colors. */
 .cashflow-category { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -1198,7 +1194,7 @@ html[data-intro] .page-intro { display:flex; }
 .mobile-notice { display:none; }
 @media(max-width:650px) {
   body { background:var(--theme-surface,#fff); }
-  body > :not(.mobile-notice) { display:none!important; }
+  body > :not(.mobile-notice,.page-intro) { display:none!important; }
   .mobile-notice { display:grid; place-items:center; min-height:100svh; min-height:100dvh; padding:32px; color:var(--ink); }
   .mobile-notice p { width:max-content; max-width:100%; margin:0; text-align:left; font-size:clamp(36px,10.5vw,58px); line-height:1.18; letter-spacing:-.045em; font-weight:350; }
   .mobile-notice s { text-decoration-thickness:2px; }

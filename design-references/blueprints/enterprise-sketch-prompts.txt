@@ -1,0 +1,14 @@
+Enterprise architectural sketch icons
+Mode: built-in image_gen tool
+
+/Users/manan/PowerPlay/public/images/enterprise-security-sketch.png
+/Users/manan/PowerPlay/public/images/enterprise-integrations-sketch.png
+/Users/manan/PowerPlay/public/images/enterprise-control-sketch.png
+/Users/manan/PowerPlay/public/images/enterprise-customisation-sketch.png
+
+Shared final prompt:
+Use case: style-transfer. Restyle Image 1 (edit target) as a sophisticated industrial architectural isometric technical sketch. Preserve its exact subject and recognizable arrangement. Images 2 and 3 are STYLE REFERENCES ONLY: fine blue architectural drafting contours, disciplined axonometric geometry, restrained crosshatching and light stipple on white. Draw with thin crisp cobalt #0035A9 ink outlines, white open faces and tiny pale blue hatched shaded faces. Remove ALL glossy plastic, rounded toy appearance, 3D render lighting, large solid blue fills, and photographic shadows. Use understated construction guide extensions and a few dimension tick marks without any lettering/numbers. No surrounding scene, no decorative grid (the website supplies its own), no text, no border, pure white background. Square canvas, centered object occupying about 78% of width/height with consistent whitespace. This belongs to a matching four-icon architectural sketch set, legible at 280px. Keep design clean and restrained, not busy.
+
+Each call appends: Subject asset: security / integrations / control / customisation.
+Input 1: corresponding original enterprise icon.
+Inputs 2 and 3: design-references/blueprints/17-stippled-isometric-city.png and 18-architectural-blueprint-poster-treatment.png.
